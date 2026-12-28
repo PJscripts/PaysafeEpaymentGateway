@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}PaySafe — E-Payment Gateway &amp; Demo Store{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div>
+        <h1>Fast, Secure E-Payment Processing</h1>
+        <p>
+            PaySafe is a complete payment gateway platform featuring Hosted Checkout, Card Tokenization,
+            UPI &amp; NetBanking, 3DS OTP Verification, Rule-Based Fraud Prevention, Refunds, and Merchant Settlements.
+        </p>
+        <div class="hero-actions">
+            <a href="{{ url_for('checkout_page') }}" class="btn btn-emerald">Try Hosted Checkout</a>
+            {% if not user %}
+                <a href="{{ url_for('login_page') }}" class="btn btn-outline" style="color:#fff; border-color:#64748b;">Demo Login (Customer / Merchant / Admin)</a>
+            {% endif %}
+        </div>
+    </div>
+    <div style="background:rgba(255,255,255,0.08); padding:1.25rem 1.5rem; border-radius:12px; min-width:260px;">
+        <div style="font-size:0.8rem; text-transform:uppercase; color:#94a3b8; font-weight:700;">Gateway Capabilities</div>
+        <ul style="list-style:none; margin-top:0.6rem; font-size:0.92rem; line-height:1.9;">
+            <li>&#10003; Luhn Card Validation &amp; Tokenization</li>
+            <li>&#10003; 3DS OTP Challenge (Demo OTP: <strong>123456</strong>)</li>
+            <li>&#10003; Real-Time Fraud &amp; Velocity Rules</li>
+            <li>&#10003; Instant Refunds &amp; Settlement Batches</li>
+        </ul>
+    </div>
+</section>
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">TechKart Electronics — Demo Merchant Storefront</h2>
+            <p style="font-size:0.88rem; color:var(--text-muted);">Select any product below to test an end-to-end payment through PaySafe Hosted Checkout.</p>
+        </div>
+        <span class="badge badge-info">Merchant ID: #1</span>
+    </div>
+
+    <div class="grid-3">
+        <div class="product-card">
+            <div>
+                <span class="product-tag">Accessories</span>
+                <h3>Wireless Mechanical Keyboard</h3>
+                <p style="font-size:0.88rem; color:var(--text-muted);">Compact 75% RGB mechanical keyboard with hot-swappable switches.</p>
+            </div>
+            <div>
+                <div class="product-price">₹2,499.00</div>
+                <a href="{{ url_for('checkout_page', amount='2499.00', item='Wireless Mechanical Keyboard', merchant_id=1) }}" class="btn btn-primary" style="width:100%;">Buy with PaySafe</a>
+            </div>
+        </div>
+
+        <div class="product-card">
+            <div>
+                <span class="product-tag">Audio</span>
+                <h3>Noise-Cancelling Headphones</h3>
+                <p style="font-size:0.88rem; color:var(--text-muted);">Active noise cancellation with 40-hour battery life and USB-C fast charge.</p>
+            </div>
+            <div>
+                <div class="product-price">₹4,999.00</div>
+                <a href="{{ url_for('checkout_page', amount='4999.00', item='Noise-Cancelling Headphones', merchant_id=1) }}" class="btn btn-primary" style="width:100%;">Buy with PaySafe</a>
+            </div>
+        </div>
+
+        <div class="product-card">
+            <div>
+                <span class="product-tag">High-Value Test</span>
+                <h3>Pro Ultrabook Laptop (Fraud Limit Test)</h3>
+                <p style="font-size:0.88rem; color:var(--text-muted);">Exceeds ₹1,00,000 limit to demonstrate PaySafe's Fraud Engine blocking.</p>
+            </div>
+            <div>
+                <div class="product-price">₹1,15,000.00</div>
+                <a href="{{ url_for('checkout_page', amount='115000.00', item='Pro Ultrabook Laptop', merchant_id=1) }}" class="btn btn-outline" style="width:100%;">Test Fraud Rule</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

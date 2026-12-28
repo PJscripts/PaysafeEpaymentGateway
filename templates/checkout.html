@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Hosted Checkout — PaySafe Gateway{% endblock %}
+
+{% block content %}
+<div class="grid-2" id="checkout-container">
+    <!-- Order Summary -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Order Summary</h2>
+            <span class="badge badge-info">256-Bit Secured</span>
+        </div>
+        <div style="margin-bottom:1.25rem;">
+            <div style="color:var(--text-muted); font-size:0.85rem;">Item / Description</div>
+            <div style="font-weight:700; font-size:1.1rem;">{{ product_name }}</div>
+        </div>
+        <div class="grid-2" style="gap:0.75rem; margin-bottom:1rem;">
+            <div>
+                <div style="color:var(--text-muted); font-size:0.82rem;">Order ID</div>
+                <div style="font-weight:600;" id="summary-order-id">{{ order_id }}</div>
+            </div>
+            <div>
+                <div style="color:var(--text-muted); font-size:0.82rem;">Merchant</div>
+                <div style="font-weight:600;">TechKart Electronics (#{{ merchant_id }})</div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="chk-amount">Amount (INR)</label>
+            <input type="number" step="0.01" id="chk-amount" class="form-control" value="{{ amount }}">
+        </div>
+        <div class="form-group">
+            <label for="chk-email">Customer Email (for Receipt)</label>
+            <input type="email" id="chk-email" class="form-control" value="{{ user.email if user else 'customer@paysafe.demo' }}" required>
+        </div>
+
+        <div style="background:#f8fafc; padding:1rem; border-radius:8px; border:1px solid var(--border); font-size:0.85rem;">
+            <strong>Demo Testing Guide:</strong><br>
+            &bull; Demo OTP for 3DS approval: <strong>123456</strong> (any other code simulates bank decline)<br>
+            &bull; Amounts above <strong>₹1,00,000</strong> trigger the Fraud Engine block.
+        </div>
+    </div>
+
+    <!-- Payment Methods -->
+    <div class="card" id="payment-form-card">
+        <div class="card-header">
+            <h2 class="card-title">Select Payment Method</h2>
+        </div>
+
+        <div class="method-tabs">
+            <button type="button" class="method-tab active" data-method="card">Card</button>
+            <button type="button" class="method-tab" data-method="upi">UPI</button>
+            <button type="button" class="method-tab" data-method="netbanking">NetBanking</button>
+            <button type="button" class="method-tab" data-method="wallet">Wallet</button>
+        </div>
+
+        <form id="checkout-form">
+            <input type="hidden" id="chk-merchant-id" value="{{ merchant_id }}">
+            <input type="hidden" id="chk-method" value="card">
+
+            <!-- Card Panel -->
+            <div id="panel-card" class="method-panel">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+                    <span style="font-size:0.85rem; color:var(--text-muted);">Credit / Debit Card</span>
+                    <button type="button" id="fill-test-card" class="btn btn-outline btn-sm">Fill Test Visa Card</button>
+                </div>
+                <div class="form-group">
+                    <label for="card-number">Card Number</label>
+                    <input type="text" id="card-number" class="form-control" placeholder="4111 1111 1111 1111" maxlength="19">
+                </div>
+                <div class="grid-2" style="gap:0.75rem;">
+                    <div class="form-group">
+                        <label for="card-expiry">Expiry (MM/YY)</label>
+                        <input type="text" id="card-expiry" class="form-control" placeholder="12/28" maxlength="5">
+                    </div>
+                    <div class="form-group">
+                        <label for="card-cvv">CVV</label>
+                        <input type="password" id="card-cvv" class="form-control" placeholder="123" maxlength="4">
+                    </div>
+                </div>
+                {% if user and user.role == 'customer' %}
+                <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.88rem; margin-bottom:1rem; cursor:pointer;">
+                    <input type="checkbox" id="save-card"> Save card securely (tokenized) for future payments
+                </label>
+                {% endif %}
+            </div>
+
+            <!-- UPI Panel -->
+            <div id="panel-upi" class="method-panel" style="display:none;">
+                <div class="form-group">
+                    <label for="upi-id">UPI ID / VPA</label>
+                    <input type="text" id="upi-id" class="form-control" placeholder="yourname@okicici" value="aarav@okicici">
+                </div>
+            </div>
+
+            <!-- NetBanking Panel -->
+            <div id="panel-netbanking" class="method-panel" style="display:none;">
+                <div class="form-group">
+                    <label for="bank-name">Select Bank</label>
+                    <select id="bank-name" class="form-control">
+                        <option value="State Bank of India">State Bank of India (SBI)</option>
+                        <option value="HDFC Bank">HDFC Bank</option>
+                        <option value="ICICI Bank">ICICI Bank</option>
+                        <option value="Axis Bank">Axis Bank</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Wallet Panel -->
+            <div id="panel-wallet" class="method-panel" style="display:none;">
+                {% if user and user.role == 'customer' %}
+                    <div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:1rem; border-radius:8px; margin-bottom:1rem;">
+                        <div>Available PaySafe Wallet Balance:</div>
+                        <div style="font-size:1.4rem; font-weight:800; color:#065f46;">₹{{ "%.2f"|format(user.wallet_balance) }}</div>
+                    </div>
+                {% else %}
+                    <div style="background:#fef3c7; padding:1rem; border-radius:8px; margin-bottom:1rem; font-size:0.9rem;">
+                        Please <a href="{{ url_for('login_page') }}">login as a Customer</a> to pay using PaySafe Wallet.
+                    </div>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-emerald" style="width:100%; font-size:1rem; padding:0.8rem;">
+                Pay Now
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Receipt Card (Hidden until payment finishes) -->
+<div id="receipt-card" class="card" style="display:none; max-width:620px; margin:1.5rem auto;">
+    <div class="card-header">
+        <h2 class="card-title">Payment Receipt</h2>
+        <span id="rcpt-badge"></span>
+    </div>
+    <div id="rcpt-body" style="line-height:2;"></div>
+    <div style="margin-top:1.5rem; display:flex; gap:0.75rem;" class="no-print">
+        <button type="button" onclick="window.print()" class="btn btn-outline">Print Receipt</button>
+        <a href="{{ url_for('index_page') }}" class="btn btn-primary">Back to Store</a>
+    </div>
+</div>
+
+<!-- 3DS OTP Verification Modal -->
+<div id="otp-modal" class="modal-backdrop">
+    <div class="modal-box">
+        <h3 style="margin-bottom:0.4rem;">3D Secure / Bank OTP Verification</h3>
+        <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:1rem;">
+            Enter the 6-digit OTP sent to your registered mobile. (Demo OTP: <strong>123456</strong>)
+        </p>
+        <div class="form-group">
+            <label for="otp-input">One-Time Password (OTP)</label>
+            <input type="text" id="otp-input" class="form-control" placeholder="123456" maxlength="6" style="font-size:1.2rem; letter-spacing:4px; text-align:center;">
+        </div>
+        <div style="display:flex; gap:0.75rem; margin-top:1rem;">
+            <button type="button" id="verify-otp-btn" class="btn btn-emerald" style="flex:1;">Verify &amp; Pay</button>
+            <button type="button" id="cancel-otp-btn" class="btn btn-outline">Cancel</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/checkout.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Admin &amp; Risk Portal — PaySafe Gateway{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+    <div class="stat-card">
+        <div class="stat-label">Platform Volume</div>
+        <div class="stat-value" id="a-volume">₹0.00</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Gateway Revenue (Fees)</div>
+        <div class="stat-value" id="a-revenue" style="color:var(--emerald-dark);">₹0.00</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Transactions</div>
+        <div class="stat-value" id="a-total">0</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Failed / Blocked</div>
+        <div class="stat-value" id="a-failed" style="color:var(--danger);">0</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Fraud &amp; Risk Engine Rules</h2></div>
+        <div id="a-rules-list">Loading...</div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Registered Merchants</h2></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Business</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="a-merchants-table"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2 class="card-title">Global Transaction Monitor</h2></div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Txn Ref</th>
+                    <th>Merchant</th>
+                    <th>Customer</th>
+                    <th>Method</th>
+                    <th>Amount</th>
+                    <th>Fraud Score</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="a-txns-table"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2 class="card-title">System Audit Logs</h2></div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+            <tbody id="a-audits-table"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(function () {
+    function loadAdminData() {
+        apiRequest("/api/admin/overview").done(function (res) {
+            $("#a-volume").text(formatINR(res.stats.total_volume));
+            $("#a-revenue").text(formatINR(res.stats.platform_revenue));
+            $("#a-total").text(res.stats.total_txns);
+            $("#a-failed").text(res.stats.failed_txns);
+
+            const rulesHtml = res.fraud_rules.map(r => `
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:0.7rem 0; border-bottom:1px solid var(--border);">
+                    <div>
+                        <strong>${r.rule_name}</strong> (Threshold: ${r.threshold_value})
+                        <div style="font-size:0.8rem; color:var(--text-muted);">${r.description}</div>
+                    </div>
+                    <button class="btn btn-sm ${r.is_enabled ? 'btn-emerald' : 'btn-outline'} toggle-rule" data-id="${r.id}" data-enabled="${r.is_enabled}">
+                        ${r.is_enabled ? 'Enabled' : 'Disabled'}
+                    </button>
+                </div>
+            `).join("");
+            $("#a-rules-list").html(rulesHtml);
+
+            const mRows = res.merchants.map(m => `
+                <tr>
+                    <td><strong>${m.business_name}</strong></td>
+                    <td>${m.email}</td>
+                    <td>${statusBadge(m.status)}</td>
+                    <td>
+                        ${m.status === 'approved'
+                            ? `<button class="btn btn-danger btn-sm m-status-btn" data-id="${m.id}" data-status="suspended">Suspend</button>`
+                            : `<button class="btn btn-emerald btn-sm m-status-btn" data-id="${m.id}" data-status="approved">Approve</button>`}
+                    </td>
+                </tr>
+            `).join("");
+            $("#a-merchants-table").html(mRows);
+
+            const tRows = res.transactions.map(t => `
+                <tr>
+                    <td><strong>${t.txn_ref}</strong></td>
+                    <td>${t.business_name}</td>
+                    <td>${t.customer_email}</td>
+                    <td>${t.payment_method.toUpperCase()}</td>
+                    <td>${formatINR(t.amount)}</td>
+                    <td>${t.fraud_score}/100</td>
+                    <td>${statusBadge(t.status)}</td>
+                </tr>
+            `).join("");
+            $("#a-txns-table").html(tRows);
+
+            const aRows = res.audit_logs.map(a => `
+                <tr>
+                    <td style="font-size:0.8rem;">${a.created_at}</td>
+                    <td>${a.actor_email}</td>
+                    <td><code>${a.action}</code></td>
+                    <td>${a.details}</td>
+                </tr>
+            `).join("");
+            $("#a-audits-table").html(aRows);
+        });
+    }
+
+    $(document).on("click", ".toggle-rule", function () {
+        const id = $(this).data("id");
+        const current = $(this).data("enabled");
+        apiRequest("/api/admin/fraud-rules/" + id, "POST", { is_enabled: !current })
+            .done(() => { showToast("Fraud rule updated"); loadAdminData(); });
+    });
+
+    $(document).on("click", ".m-status-btn", function () {
+        const id = $(this).data("id");
+        const status = $(this).data("status");
+        apiRequest(`/api/admin/merchants/${id}/status`, "POST", { status: status })
+            .done(() => { showToast("Merchant status updated"); loadAdminData(); });
+    });
+
+    loadAdminData();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Customer Wallet — PaySafe Gateway{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+    <div class="stat-card">
+        <div class="stat-label">PaySafe Wallet Balance</div>
+        <div class="stat-value" id="cust-wallet-bal">₹0.00</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Transactions</div>
+        <div class="stat-value" id="cust-total-txns">0</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Saved Payment Methods</div>
+        <div class="stat-value" id="cust-saved-count">0</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Account Status</div>
+        <div class="stat-value" style="color:var(--emerald); font-size:1.3rem;">Verified</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Add Money to Wallet</h2>
+        </div>
+        <form id="topup-form" style="display:flex; gap:0.75rem; align-items:flex-end;">
+            <div class="form-group" style="flex:1; margin-bottom:0;">
+                <label for="topup-amount">Amount (INR)</label>
+                <input type="number" id="topup-amount" class="form-control" value="1000" min="1" max="50000" required>
+            </div>
+            <button type="submit" class="btn btn-emerald">Top Up</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Saved Tokenized Methods</h2>
+        </div>
+        <div id="saved-methods-list">Loading...</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">My Transaction History</h2>
+        <a href="{{ url_for('checkout_page') }}" class="btn btn-primary btn-sm">New Payment</a>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Txn Ref</th>
+                    <th>Merchant</th>
+                    <th>Order ID</th>
+                    <th>Method</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody id="cust-txn-table"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(function () {
+    function loadCustomerData() {
+        apiRequest("/api/customer/overview").done(function (res) {
+            $("#cust-wallet-bal").text(formatINR(res.user.wallet_balance));
+            $("#cust-total-txns").text(res.transactions.length);
+            $("#cust-saved-count").text(res.payment_methods.length);
+
+            // Saved methods
+            if (res.payment_methods.length === 0) {
+                $("#saved-methods-list").html('<p style="color:var(--text-muted); font-size:0.9rem;">No saved cards or UPI IDs yet.</p>');
+            } else {
+                const html = res.payment_methods.map(m => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:0.6rem 0; border-bottom:1px solid var(--border);">
+                        <div>
+                            <strong>${m.card_brand || m.method_type.toUpperCase()}</strong> &bull; ${m.masked_label}
+                            <div style="font-size:0.75rem; color:var(--text-muted);">Token: ${m.token}</div>
+                        </div>
+                        <button class="btn btn-outline btn-sm del-pm" data-id="${m.id}">Remove</button>
+                    </div>
+                `).join("");
+                $("#saved-methods-list").html(html);
+            }
+
+            // Transactions
+            const rows = res.transactions.map(t => `
+                <tr>
+                    <td><strong>${t.txn_ref}</strong></td>
+                    <td>${t.business_name}</td>
+                    <td>${t.order_id}</td>
+                    <td>${t.payment_method.toUpperCase()} (${t.masked_instrument || "-"})</td>
+                    <td><strong>${formatINR(t.amount)}</strong></td>
+                    <td>${statusBadge(t.status)}</td>
+                    <td style="font-size:0.82rem; color:var(--text-muted);">${t.created_at}</td>
+                </tr>
+            `).join("");
+            $("#cust-txn-table").html(rows || '<tr><td colspan="7">No transactions yet.</td></tr>');
+        });
+    }
+
+    $("#topup-form").on("submit", function (e) {
+        e.preventDefault();
+        apiRequest("/api/customer/wallet/topup", "POST", {
+            amount: parseFloat($("#topup-amount").val())
+        }).done(function (res) {
+            showToast(res.message);
+            loadCustomerData();
+        }).fail(function (xhr) {
+            showToast(xhr.responseJSON?.error || "Top-up failed", "error");
+        });
+    });
+
+    $(document).on("click", ".del-pm", function () {
+        const id = $(this).data("id");
+        apiRequest("/api/customer/payment-methods/" + id, "DELETE").done(function () {
+            showToast("Payment method removed");
+            loadCustomerData();
+        });
+    });
+
+    loadCustomerData();
+});
+</script>
+{% endblock %}

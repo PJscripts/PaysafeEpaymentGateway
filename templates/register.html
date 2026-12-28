@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Register — PaySafe Gateway{% endblock %}
+
+{% block content %}
+<div style="max-width:520px; margin:1.5rem auto;">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Create PaySafe Account</h2>
+        </div>
+
+        <form id="register-form">
+            <div class="form-group">
+                <label for="reg-role">Account Type</label>
+                <select id="reg-role" class="form-control">
+                    <option value="customer">Customer (Wallet &amp; Payments)</option>
+                    <option value="merchant">Merchant (Accept Payments &amp; API Keys)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="reg-name">Full Name</label>
+                <input type="text" id="reg-name" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-email">Email Address</label>
+                <input type="email" id="reg-email" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-phone">Phone Number</label>
+                <input type="text" id="reg-phone" class="form-control" placeholder="9876543210" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-password">Password</label>
+                <input type="password" id="reg-password" class="form-control" required>
+            </div>
+
+            <div id="merchant-fields" style="display:none; padding-top:0.5rem; border-top:1px dashed var(--border);">
+                <div class="form-group">
+                    <label for="reg-biz">Business / Store Name</label>
+                    <input type="text" id="reg-biz" class="form-control" placeholder="e.g., Nova Digital Store">
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="reg-bank">Settlement Bank Account</label>
+                        <input type="text" id="reg-bank" class="form-control" placeholder="123456789012">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-ifsc">IFSC Code</label>
+                        <input type="text" id="reg-ifsc" class="form-control" placeholder="SBIN0001234">
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+        </form>
+
+        <p style="margin-top:1rem; font-size:0.88rem; text-align:center;">
+            Already registered? <a href="{{ url_for('login_page') }}">Sign in</a>
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(function () {
+    $("#reg-role").on("change", function () {
+        if ($(this).val() === "merchant") {
+            $("#merchant-fields").slideDown();
+        } else {
+            $("#merchant-fields").slideUp();
+        }
+    });
+
+    $("#register-form").on("submit", function (e) {
+        e.preventDefault();
+        apiRequest("/api/auth/register", "POST", {
+            role: $("#reg-role").val(),
+            full_name: $("#reg-name").val(),
+            email: $("#reg-email").val(),
+            phone: $("#reg-phone").val(),
+            password: $("#reg-password").val(),
+            business_name: $("#reg-biz").val(),
+            bank_account: $("#reg-bank").val(),
+            ifsc_code: $("#reg-ifsc").val()
+        }).done(function (res) {
+            showToast("Account created!");
+            window.location.href = res.redirect;
+        }).fail(function (xhr) {
+            showToast(xhr.responseJSON?.error || "Registration failed", "error");
+        });
+    });
+});
+</script>
+{% endblock %}

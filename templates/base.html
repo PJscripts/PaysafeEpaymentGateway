@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PaySafe — Payment Processing System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{{ url_for('index_page') }}" class="brand">
+            <span class="brand-badge">P</span>
+            <span>PaySafe Gateway</span>
+        </a>
+        <div class="nav-links">
+            <a href="{{ url_for('index_page') }}">Demo Store</a>
+            <a href="{{ url_for('checkout_page') }}">Hosted Checkout</a>
+            {% if user %}
+                {% if user.role == 'customer' %}
+                    <a href="{{ url_for('customer_dashboard_page') }}">Customer Wallet</a>
+                {% elif user.role == 'merchant' %}
+                    <a href="{{ url_for('merchant_dashboard_page') }}">Merchant Portal</a>
+                {% elif user.role == 'admin' %}
+                    <a href="{{ url_for('admin_dashboard_page') }}">Admin &amp; Risk</a>
+                {% endif %}
+                <span style="color:#94a3b8; font-size:0.85rem;">{{ user.full_name }} ({{ user.role|capitalize }})</span>
+                <a href="{{ url_for('logout_page') }}" class="nav-pill" style="background:#334155;">Logout</a>
+            {% else %}
+                <a href="{{ url_for('login_page') }}">Login</a>
+                <a href="{{ url_for('register_page') }}" class="nav-pill">Get Started</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        PaySafe Payment Processing System &bull; Secure E-Payment Gateway Project (HTML, jQuery, CSS, Python Flask &amp; SQLite)
+    </footer>
+
+    <div id="toast-container"></div>
+
+    <script src="{{ url_for('static', filename='js/jquery-3.7.1.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

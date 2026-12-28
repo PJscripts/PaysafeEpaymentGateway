@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Merchant Portal — PaySafe Gateway{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+    <div class="stat-card">
+        <div class="stat-label">Gross Volume</div>
+        <div class="stat-value" id="m-gross">₹0.00</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Net Revenue (After 2% Fee)</div>
+        <div class="stat-value" id="m-net" style="color:var(--emerald-dark);">₹0.00</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Transactions</div>
+        <div class="stat-value" id="m-count">0</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Refunded Volume</div>
+        <div class="stat-value" id="m-refunded">₹0.00</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">API Keys &amp; Merchant Profile</h2>
+            <span id="m-status-badge"></span>
+        </div>
+        <div style="font-size:0.9rem; line-height:1.9;">
+            <div><strong>Business:</strong> <span id="m-biz-name"></span></div>
+            <div><strong>Public API Key:</strong> <code id="m-api-key"></code></div>
+            <div><strong>Secret Key:</strong> <code id="m-secret-key"></code></div>
+            <div><strong>Settlement Bank:</strong> <span id="m-bank"></span></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Webhook &amp; Settlement Controls</h2>
+        </div>
+        <form id="webhook-form" style="margin-bottom:1rem;">
+            <div class="form-group">
+                <label for="m-webhook-url">Webhook Callback URL</label>
+                <div style="display:flex; gap:0.5rem;">
+                    <input type="url" id="m-webhook-url" class="form-control" required>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </div>
+        </form>
+        <button type="button" id="run-settlement-btn" class="btn btn-emerald">Process Settlement Batch Now</button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Merchant Transactions &amp; Refunds</h2>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Txn Ref</th>
+                    <th>Customer</th>
+                    <th>Method</th>
+                    <th>Gross</th>
+                    <th>Fee</th>
+                    <th>Net</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="m-txn-table"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Settlement Batches</h2></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Settlement Ref</th><th>Txns</th><th>Net Payout</th><th>Status</th></tr></thead>
+                <tbody id="m-stl-table"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Recent Webhook Deliveries</h2></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Event</th><th>Txn Ref</th><th>Status</th><th>Time</th></tr></thead>
+                <tbody id="m-wh-table"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(function () {
+    function loadMerchantData() {
+        apiRequest("/api/merchant/overview").done(function (res) {
+            $("#m-gross").text(formatINR(res.stats.gross_volume));
+            $("#m-net").text(formatINR(res.stats.net_revenue));
+            $("#m-count").text(res.stats.total_txns);
+            $("#m-refunded").text(formatINR(res.stats.refunded_volume));
+
+            const m = res.merchant;
+            $("#m-biz-name").text(m.business_name);
+            $("#m-api-key").text(m.api_key);
+            $("#m-secret-key").text(m.secret_key);
+            $("#m-bank").text(`${m.bank_account} (${m.ifsc_code})`);
+            $("#m-webhook-url").val(m.webhook_url);
+            $("#m-status-badge").html(statusBadge(m.status));
+
+            const txnRows = res.transactions.map(t => `
+                <tr>
+                    <td><strong>${t.txn_ref}</strong></td>
+                    <td>${t.customer_email}</td>
+                    <td>${t.payment_method.toUpperCase()}</td>
+                    <td>${formatINR(t.amount)}</td>
+                    <td>${formatINR(t.gateway_fee)}</td>
+                    <td><strong>${formatINR(t.net_amount)}</strong></td>
+                    <td>${statusBadge(t.status)}</td>
+                    <td>
+                        ${t.status === "CAPTURED" || t.status === "PARTIALLY_REFUNDED"
+                            ? `<button class="btn btn-outline btn-sm refund-btn" data-ref="${t.txn_ref}" data-amt="${t.amount}">Refund</button>`
+                            : "-"}
+                    </td>
+                </tr>
+            `).join("");
+            $("#m-txn-table").html(txnRows || '<tr><td colspan="8">No transactions yet.</td></tr>');
+
+            const stlRows = res.settlements.map(s => `
+                <tr>
+                    <td><strong>${s.settlement_ref}</strong></td>
+                    <td>${s.txn_count}</td>
+                    <td><strong>${formatINR(s.net_payout)}</strong></td>
+                    <td>${statusBadge(s.status)}</td>
+                </tr>
+            `).join("");
+            $("#m-stl-table").html(stlRows || '<tr><td colspan="4">No settlements processed yet.</td></tr>');
+
+            const whRows = res.webhooks.map(w => `
+                <tr>
+                    <td><code>${w.event_type}</code></td>
+                    <td>${w.txn_ref}</td>
+                    <td>${statusBadge(w.delivery_status)}</td>
+                    <td style="font-size:0.8rem;">${w.created_at}</td>
+                </tr>
+            `).join("");
+            $("#m-wh-table").html(whRows || '<tr><td colspan="4">No webhook events yet.</td></tr>');
+        });
+    }
+
+    $("#webhook-form").on("submit", function (e) {
+        e.preventDefault();
+        apiRequest("/api/merchant/webhook", "POST", { webhook_url: $("#m-webhook-url").val() })
+            .done(res => showToast(res.message))
+            .fail(xhr => showToast(xhr.responseJSON?.error || "Update failed", "error"));
+    });
+
+    $("#run-settlement-btn").on("click", function () {
+        apiRequest("/api/merchant/settle", "POST", {})
+            .done(res => { showToast(res.message); loadMerchantData(); })
+            .fail(xhr => showToast(xhr.responseJSON?.error || "Settlement failed", "error"));
+    });
+
+    $(document).on("click", ".refund-btn", function () {
+        const ref = $(this).data("ref");
+        const maxAmt = $(this).data("amt");
+        const amt = prompt(`Enter refund amount for ${ref} (max ₹${maxAmt}):`, maxAmt);
+        if (!amt) return;
+        apiRequest("/api/merchant/refund", "POST", {
+            txn_ref: ref,
+            amount: parseFloat(amt),
+            reason: "Merchant portal refund"
+        }).done(res => {
+            showToast(`Refund ${res.refund.refund_ref} processed`);
+            loadMerchantData();
+        }).fail(xhr => showToast(xhr.responseJSON?.error || "Refund failed", "error"));
+    });
+
+    loadMerchantData();
+});
+</script>
+{% endblock %}
